@@ -1,0 +1,14 @@
+{
+  "garde": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [{ "type": "command", "command": "python3 hooks/garde.py", "timeout": 10 }]
+      },
+      {
+        "matcher": "write_to_file|replace_file_content",
+        "hooks": [{ "type": "command", "command": "python3 hooks/garde.py", "timeout": 10 }]
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+[project]
+name = "noyau"
+version = "0.0.0"
+description = "Noyau modulaire de gestion des organisations"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
