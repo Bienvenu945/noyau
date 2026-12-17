@@ -1,12 +1,13 @@
 # État du projet
 
-**Vague en cours :** V0.0 — Terrain (en attente de `git push` et validation CI)
+**Vague en cours :** V0.0 — Terrain (terminée ; prête pour V0.1 — Organisation, accès, audit)
 
 ## Terminé
-- Structure initiale (`noyau/`, `tests/`, `docs/`, `Makefile`, `pyproject.toml`, `CHANGELOG.md`, `.gitignore`).
-- Environnement virtuel `.venv` avec `pytest 9.2.0` (`Python 3.14.10`) et test smoke vert (`make check`).
-- Essais dans `$TMPDIR` de MariaDB, Vite, FastAPI/`pydantic-core` et Argon2.
-- Workflow CI `.github/workflows/ci.yml` et dépôt GitHub public `https://github.com/Bienvenu945/noyau` créé (`origin`).
+- **V0.0 — Terrain :**
+  - Structure initiale (`noyau/`, `tests/`, `docs/`, `Makefile`, `pyproject.toml`, `CHANGELOG.md`, `.gitignore`).
+  - Environnement virtuel `.venv` avec `pytest 9.2.0` (`Python 3.14.10`) et test smoke vert (`make check`).
+  - Essais dans `$TMPDIR` de MariaDB, Vite, FastAPI/`pydantic-core` et Argon2 documentés.
+  - Workflow CI `.github/workflows/ci.yml`, dépôt GitHub public `https://github.com/Bienvenu945/noyau` (`origin`) et CI verte (run `50022597087`).
 
 ## Décisions
 - Le cœur d'abord, sans interface.
@@ -25,7 +26,8 @@
   - Build : `node ./node_modules/vite/bin/vite.js build` (contournement du shebang `/usr/bin/env` ; `npm run build` échoue sinon avec `bad interpreter`).
 
 ## Derniers résultats de tests
-- `make check` : `1 passed in 0.04s` (`tests/test_smoke.py::test_import_paquet_noyau`).
+- Local (`make check`) : `1 passed in 0.05s` (`tests/test_smoke.py::test_import_paquet_noyau`).
+- CI GitHub (`Run CI 50022597087`) : `success` (`tests` en `11s`).
 
 ## Problèmes connus
 - `pydantic-core` (Android arm64, tag `cp314-cp314-android_24_arm64_v8a`) : aucune wheel précompilée sur PyPI ; `pip install --only-binary=:all: fastapi uvicorn` rétrograde vers `fastapi==0.125.0` + `pydantic==1.10.27` (pur Python) ; `rustc`/`cargo` absents. Solution proposée pour V0.6 : tester l'API avec Pydantic v2 en CI Linux (wheels disponibles), ou installer `rust` / compiler en Termux uniquement si nécessaire en local.
@@ -33,4 +35,4 @@
 - `npm` (`12.2.3`) bloque par défaut le script `postinstall` d'`esbuild` (`allowScripts`) et `./node_modules/.bin/vite` échoue sur `/usr/bin/env` : lancer `node ./node_modules/vite/bin/vite.js build` (et au besoin utiliser le paquet Termux `esbuild` en V1.1).
 
 ## Prochaine tâche
-Obtenir l'accord pour `git push -u origin master`, vérifier que la CI GitHub passe au vert, puis clore la V0.0.
+Attendre « vague suivante » pour planifier la V0.1 — Organisation, accès, audit (et tag `v0.0` + `git push` de clôture si demandé).

@@ -100,9 +100,9 @@ Les tests utilisent toujours **deux organisations fictives de secteurs différen
 
 ### V0.0 — Terrain
 
-- [ ] git, environnement virtuel, pytest, structure, `Makefile` avec `make check`
-- [ ] essayer sur le téléphone : MariaDB, un build Vite, FastAPI avec `pydantic-core` précompilé, Argon2 ; noter les commandes
-- [ ] dépôt GitHub et CI qui lance les tests
+- [x] git, environnement virtuel, pytest, structure, `Makefile` avec `make check`
+- [x] essayer sur le téléphone : MariaDB, un build Vite, FastAPI avec `pydantic-core` précompilé, Argon2 ; noter les commandes
+- [x] dépôt GitHub et CI qui lance les tests
 
 *Fin :* `make check` passe sur le téléphone et la CI est verte. Un outil de vague future qui échoue est noté avec une solution proposée, sans bloquer le cœur.
 
