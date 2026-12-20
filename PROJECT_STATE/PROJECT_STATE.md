@@ -1,38 +1,38 @@
 # État du projet
 
-**Vague en cours :** V0.0 — Terrain (terminée ; prête pour V0.1 — Organisation, accès, audit)
+**Vague en cours :** V0.2 — Personnes et structure (terminée ; prête pour V0.3 — Montants, comptes, journal)
 
 ## Terminé
 - **V0.0 — Terrain :**
-  - Structure initiale (`noyau/`, `tests/`, `docs/`, `Makefile`, `pyproject.toml`, `CHANGELOG.md`, `.gitignore`).
-  - Environnement virtuel `.venv` avec `pytest 9.2.0` (`Python 3.14.10`) et test smoke vert (`make check`).
-  - Essais dans `$TMPDIR` de MariaDB, Vite, FastAPI/`pydantic-core` et Argon2 documentés.
-  - Workflow CI `.github/workflows/ci.yml`, dépôt GitHub public `https://github.com/Bienvenu945/noyau` (`origin`) et CI verte (run `50022597087`).
+  - Structure initiale (`noyau/`, `tests/`, `docs/`, `Makefile`, `pyproject.toml`, `CHANGELOG.md`, `.gitignore`), puis migration vers Node.js 22 / TypeScript + Express dans AI Studio.
+- **V0.1 — Organisation, accès, audit :**
+  - `src/noyau/core/` : erreurs métier, `Contexte` obligatoire, `Clock` et `IdGenerator` injectables, catalogue de permissions fines et 4 rôles initiaux (`administrateur`, `tresorier`, `gestionnaire`, `lecteur`), `AuditEntry`.
+  - `src/noyau/domains/organisations/` : `Organisation`, `Utilisateur`, `Role`, `Adhesion`, `OrganisationService` (amorçage, multi-organisations, refus par défaut, non-escalade, dernier administrateur protégé, révocation immédiate, audit).
+  - `src/noyau/storage/` : contrats métier (`OrganisationScopedStore`, `AuditScopedStore`) imposant `Contexte` en premier argument et `MemoryStore` cloisonné.
+  - Décision : `docs/decisions/0001-v01-organisation-acces-audit.md`.
+- **V0.2 — Personnes et structure :**
+  - `src/noyau/domains/personnes/` : `VocabulaireOrganisation`, `TypePersonne`, `StatutPersonne`, `Unite` (hiérarchie sans cycle), `Personne` (multi-unités, attributs configurables), `PersonnesService` (archivage/réactivation, audit, permissions `personnes.lire`/`personnes.ecrire`/`organisation.modifier`).
+  - `src/noyau/storage/` : contrat `PersonnesScopedStore` (`PERSONNES_SCOPED_METHODS`) et implémentation `MemoryStore` avec protection anti-écrasement inter-organisations.
+  - Tests : `tests/v02_personnes_structure.test.ts` (deux organisations de secteurs différents configurées sans changer le code, isolation, contrat de stockage, archivage, cycles).
+  - Décision : `docs/decisions/0002-v02-personnes-et-structure.md`.
 
 ## Décisions
-- Le cœur d'abord, sans interface.
-- Paquet `noyau` ; nom commercial à choisir avant V1.1.
+- Le cœur d'abord, sans interface graphique métier jusqu'à V1.0.
+- Paquet `noyau` (`APP_NAME` configurable) ; nom commercial à choisir avant V1.1.
 - `PROJECT_STATE/PROJECT_STATE.md` et `ROADMAP/ROADMAP.md` restent dans leurs sous-dossiers.
 
-## Commandes qui fonctionnent sur ce téléphone
-- Tests : `make check` (lance `.venv/bin/pytest`, Python `3.14.10`).
-- MariaDB (`13.1.2-MariaDB`, paquet Termux `mariadb`) dans `$TMPDIR` :
-  - Init : `mariadb-install-db --datadir="$TEST_DIR/data" --auth-root-authentication-method=normal`
-  - Lancement local : `mariadbd --datadir="$TEST_DIR/data" --socket="$TEST_DIR/mysql.sock" --pid-file="$TEST_DIR/mysql.pid" --skip-networking`
-  - Client : `mariadb -u root --socket="$TEST_DIR/mysql.sock" -e "SELECT VERSION();"`
-  - Arrêt : `mariadb-admin -u root --socket="$TEST_DIR/mysql.sock" shutdown` (`-u root` requis pour le privilège `SHUTDOWN`).
-- Vite (`vite 6.4.6`, `node v24.22.3`, `npm 12.2.3`) dans `$TMPDIR` :
-  - Installation : `npm install --no-audit --no-fund`
-  - Build : `node ./node_modules/vite/bin/vite.js build` (contournement du shebang `/usr/bin/env` ; `npm run build` échoue sinon avec `bad interpreter`).
+## Commandes qui fonctionnent ici
+- Tests : `npm test` (`tsx --test tests/*.test.ts`).
+- Vérification de types : `npm run lint` (`tsc --noEmit`).
+- Compilation : `npm run build` (`tsc`).
+- Serveur (port 3000) : `npm run dev` (`tsx server.ts`).
 
 ## Derniers résultats de tests
-- Local (`make check`) : `1 passed in 0.05s` (`tests/test_smoke.py::test_import_paquet_noyau`).
-- CI GitHub (`Run CI 50022597087`) : `success` (`tests` en `11s`).
+- `npm test` : `23 passed, 0 failed` (`tests/smoke.test.ts`, `tests/v01_organisation_acces_audit.test.ts`, `tests/v02_personnes_structure.test.ts`).
 
-## Problèmes connus
-- `pydantic-core` (Android arm64, tag `cp314-cp314-android_24_arm64_v8a`) : aucune wheel précompilée sur PyPI ; `pip install --only-binary=:all: fastapi uvicorn` rétrograde vers `fastapi==0.125.0` + `pydantic==1.10.27` (pur Python) ; `rustc`/`cargo` absents. Solution proposée pour V0.6 : tester l'API avec Pydantic v2 en CI Linux (wheels disponibles), ou installer `rust` / compiler en Termux uniquement si nécessaire en local.
-- `argon2-cffi` / `argon2-cffi-bindings` : aucune wheel précompilée sur PyPI pour Python 3.14 Android (`ResolutionImpossible` avec `--only-binary=:all:`). Solution proposée pour V0.6 : compiler `argon2-cffi-bindings` avec `clang` (déjà installé) + paquet Termux `argon2`, ou tester `argon2-cffi` en CI Linux.
-- `npm` (`12.2.3`) bloque par défaut le script `postinstall` d'`esbuild` (`allowScripts`) et `./node_modules/.bin/vite` échoue sur `/usr/bin/env` : lancer `node ./node_modules/vite/bin/vite.js build` (et au besoin utiliser le paquet Termux `esbuild` en V1.1).
+## Points d'attention / hors périmètre noté
+- `desactiverUtilisateur` refuse la désactivation globale d'un compte actif dans une autre organisation (le message ne révèle pas quelle autre organisation). Le flux d'invitation utilisateur et l'administration plateforme (désactivation globale vs suspension locale) sont à cadrer avant V0.6.
+- Aucun dépôt `.git` présent dans le conteneur : pas de `git diff` / tag local possible ici.
 
 ## Prochaine tâche
-Attendre « vague suivante » pour planifier la V0.1 — Organisation, accès, audit (et tag `v0.0` + `git push` de clôture si demandé).
+V0.3 — Montants, comptes, journal (`Money`, comptes, ouverture, brouillon et validation, contre-écriture, virement, change, solde à une date).

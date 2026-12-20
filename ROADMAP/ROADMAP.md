@@ -110,16 +110,16 @@ Les tests utilisent toujours **deux organisations fictives de secteurs différen
 
 **V0.1 — Organisation, accès, audit**
 
-- [ ] organisations, utilisateurs, adhésions, rôles, permissions
-- [ ] contexte obligatoire, journal d'audit
-- [ ] test qui vérifie que chaque méthode de stockage exige le contexte
+- [x] organisations, utilisateurs, adhésions, rôles, permissions
+- [x] contexte obligatoire, journal d'audit
+- [x] test qui vérifie que chaque méthode de stockage exige le contexte
 
 *Fin :* un utilisateur de l'organisation A n'obtient rien de l'organisation B.
 
 **V0.2 — Personnes et structure**
 
-- [ ] registre, types et statuts configurables, unités, archivage
-- [ ] vocabulaire réglable (membre, élève, employé, bénéficiaire)
+- [x] registre, types et statuts configurables, unités, archivage
+- [x] vocabulaire réglable (membre, élève, employé, bénéficiaire)
 
 *Fin :* deux organisations différentes se configurent sans changer le code.
 

@@ -1,6 +1,20 @@
 # Journal des changements
 
+## V0.2 — Personnes et structure (2026-12-20)
+- Domaine `personnes` (`VocabulaireOrganisation`, `TypePersonne`, `StatutPersonne`, `Unite`, `Personne`, `PersonnesService`) : registre indépendant des comptes `Utilisateur`, rattachement multi-unités, hiérarchie d'unités sans cycle, archivage/réactivation et attributs configurables.
+- Contrat `PersonnesScopedStore` (toutes les méthodes reçoivent `Contexte` en premier argument) et implémentation cloisonnée dans `MemoryStore`.
+- Suite de tests `tests/v02_personnes_structure.test.ts` démontrant la configuration indépendante de deux organisations de secteurs différents sans changer le code.
+- Décision documentée dans `docs/decisions/0002-v02-personnes-et-structure.md`.
+
+## V0.1 — Organisation, accès, audit (2026-12-19)
+- Primitives `core/` : erreurs métier (`NotFoundError`, `PermissionDeniedError`, `ValidationError`, `ConflictError`), `Contexte` obligatoire, horloge et générateur d'IDs injectables, catalogue de permissions fines et 4 rôles initiaux, entrées d'audit immuables.
+- Domaine `organisations` (`Organisation`, `Utilisateur`, `Role`, `Adhesion`, `OrganisationService`) avec refus par défaut, non-escalade de privilèges, protection du dernier administrateur et révocation immédiate.
+- Contrats de stockage métier (`OrganisationScopedStore`, `AuditScopedStore`) imposant `Contexte` en premier argument et implémentation `MemoryStore` cloisonnée.
+- Suite de tests `tests/v01_organisation_acces_audit.test.ts` utilisant deux organisations de secteurs différents (*Association Soleil* et *Coopérative Horizon*).
+- Décision documentée dans `docs/decisions/0001-v01-organisation-acces-audit.md`.
+
 ## V0.0 — Terrain (2026-12-17)
 - Structure initiale du dépôt (`noyau/`, `tests/`, `docs/`), `pyproject.toml`, `Makefile` (`make check`) et test smoke `pytest`.
 - Banc d'essai sur Termux (MariaDB `13.1.2-MariaDB`, Vite `6.4.6`, FastAPI/`pydantic-core` et Argon2 sous Python `3.14.10`) documenté dans `PROJECT_STATE/PROJECT_STATE.md`.
 - Dépôt GitHub `Bienvenu945/noyau` et workflow CI GitHub Actions (`.github/workflows/ci.yml`).
+- Migration du socle vers Node.js 22 / TypeScript + Express dans AI Studio.
