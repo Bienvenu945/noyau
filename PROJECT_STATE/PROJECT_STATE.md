@@ -22,10 +22,11 @@
 - `PROJECT_STATE/PROJECT_STATE.md` et `ROADMAP/ROADMAP.md` restent dans leurs sous-dossiers.
 
 ## Commandes qui fonctionnent ici
-- Tests : `npm test` (`tsx --test tests/*.test.ts`).
-- Vérification de types : `npm run lint` (`tsc --noEmit`).
-- Compilation : `npm run build` (`tsc`).
-- Serveur (port 3000) : `npm run dev` (`tsx server.ts`).
+- Installation (Termux / local) : `npm install --no-audit --no-fund`
+- Tests : `npm test` (`node ./node_modules/typescript/bin/tsc && node --test dist/tests/*.test.js`).
+- Vérification de types : `npm run lint` (`node ./node_modules/typescript/bin/tsc --noEmit`).
+- Compilation : `npm run build` (`node ./node_modules/typescript/bin/tsc`).
+- Serveur (port 3000) : `npm run dev` (`tsx server.ts` en studio, ou `npm run build && npm start`).
 
 ## Derniers résultats de tests
 - `npm test` : `23 passed, 0 failed` (`tests/smoke.test.ts`, `tests/v01_organisation_acces_audit.test.ts`, `tests/v02_personnes_structure.test.ts`).
