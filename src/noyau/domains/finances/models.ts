@@ -15,6 +15,8 @@ export const SOURCES_MOUVEMENT = [
   "contre_ecriture",
   "virement",
   "change",
+  "operation",
+  "obligation",
 ] as const;
 export type SourceMouvement = (typeof SOURCES_MOUVEMENT)[number];
 
@@ -84,4 +86,85 @@ export interface ResultatChange {
   readonly entree: Mouvement;
   readonly tauxChange: string;
   readonly soldeNegatifSignale: boolean;
+}
+
+export const TYPES_OPERATION = ["recette", "depense"] as const;
+export type TypeOperation = (typeof TYPES_OPERATION)[number];
+
+export const SENS_OBLIGATION = ["creance", "dette"] as const;
+export type SensObligation = (typeof SENS_OBLIGATION)[number];
+
+export const NATURES_OBLIGATION = ["recette", "depense", "emprunt", "pret"] as const;
+export type NatureObligation = (typeof NATURES_OBLIGATION)[number];
+
+export interface CategorieOperation {
+  readonly id: string;
+  readonly organisationId: string;
+  readonly nom: string;
+  readonly type: TypeOperation;
+  readonly actif: boolean;
+  readonly creeLe: string;
+  readonly desactiveLe: string | null;
+}
+
+export interface OperationFinanciere {
+  readonly id: string;
+  readonly organisationId: string;
+  readonly type: TypeOperation;
+  readonly categorieId: string;
+  readonly compteId: string;
+  readonly mouvementId: string;
+  readonly montant: Money;
+  readonly devise: string;
+  readonly dateMetier: string;
+  readonly libelle: string;
+  readonly personneId: string | null;
+  readonly obligationId: string | null;
+  readonly reglementId: string | null;
+  readonly creeLe: string;
+}
+
+export interface Obligation {
+  readonly id: string;
+  readonly organisationId: string;
+  readonly sens: SensObligation;
+  readonly nature: NatureObligation;
+  readonly principal: Money;
+  readonly devise: string;
+  readonly dateMetier: string;
+  readonly echeance: string | null;
+  readonly libelle: string;
+  readonly categorieId: string | null;
+  readonly personneId: string | null;
+  readonly mouvementInitialId: string | null;
+  readonly creeLe: string;
+}
+
+export interface ReglementObligation {
+  readonly id: string;
+  readonly organisationId: string;
+  readonly obligationId: string;
+  readonly compteId: string;
+  readonly mouvementId: string;
+  readonly montant: Money;
+  readonly devise: string;
+  readonly dateMetier: string;
+  readonly operationGenereeId: string | null;
+  readonly creeLe: string;
+}
+
+export interface EtatObligation {
+  readonly obligation: Obligation;
+  readonly principal: Money;
+  readonly totalRegle: Money;
+  readonly resteDu: Money;
+  readonly soldee: boolean;
+  readonly reglements: readonly ReglementObligation[];
+}
+
+export interface TotauxOperationsDevise {
+  readonly devise: string;
+  readonly totalRecettes: Money;
+  readonly totalDepenses: Money;
+  readonly resultatNet: Money;
 }

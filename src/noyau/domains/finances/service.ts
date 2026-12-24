@@ -11,19 +11,31 @@ import { Money, normaliserDevise } from "../../core/money.js";
 import type {
   AuditScopedStore,
   FinancesScopedStore,
+  PersonnesScopedStore,
 } from "../../storage/contracts.js";
 import type { OrganisationService } from "../organisations/service.js";
 import {
+  type CategorieOperation,
   type Compte,
+  type EtatObligation,
   type FiltreMouvements,
   type Mouvement,
+  NATURES_OBLIGATION,
+  type NatureObligation,
+  type Obligation,
+  type OperationFinanciere,
+  type ReglementObligation,
   type ResultatChange,
   type ResultatValidation,
   type ResultatVirement,
   type SensMouvement,
+  type SensObligation,
   type SoldeCompte,
   TYPES_COMPTE,
+  TYPES_OPERATION,
+  type TotauxOperationsDevise,
   type TypeCompte,
+  type TypeOperation,
 } from "./models.js";
 
 function exigerTexteNonVide(valeur: string, champ: string): string {
@@ -139,14 +151,70 @@ export interface ChangeInput {
   readonly libelle?: string;
 }
 
+export interface CreerCategorieInput {
+  readonly nom: string;
+  readonly type: TypeOperation;
+}
+
+export interface OperationDirecteInput {
+  readonly compteId: string;
+  readonly categorieId: string;
+  readonly montant: Money;
+  readonly dateMetier: string;
+  readonly libelle: string;
+  readonly personneId?: string | null;
+}
+
+export interface ResultatOperationDirecte {
+  readonly operation: OperationFinanciere;
+  readonly mouvement: Mouvement;
+  readonly solde: SoldeCompte;
+  readonly soldeNegatifSignale: boolean;
+}
+
+export interface CreerObligationInput {
+  readonly nature: NatureObligation;
+  readonly principal: Money;
+  readonly dateMetier: string;
+  readonly libelle: string;
+  readonly echeance?: string | null;
+  readonly categorieId?: string | null;
+  readonly compteId?: string | null;
+  readonly personneId?: string | null;
+}
+
+export interface ResultatCreationObligation {
+  readonly obligation: Obligation;
+  readonly mouvementInitial: Mouvement | null;
+  readonly soldeNegatifSignale: boolean;
+}
+
+export interface ReglerObligationInput {
+  readonly obligationId: string;
+  readonly compteId: string;
+  readonly montant: Money;
+  readonly dateMetier: string;
+  readonly libelle?: string;
+}
+
+export interface ResultatReglementObligation {
+  readonly reglement: ReglementObligation;
+  readonly mouvement: Mouvement;
+  readonly operation: OperationFinanciere | null;
+  readonly etat: EtatObligation;
+  readonly solde: SoldeCompte;
+  readonly soldeNegatifSignale: boolean;
+}
+
 /**
- * Service métier V0.3 : comptes, journal des mouvements (brouillon, validation,
- * ouverture, contre-écriture, virement, change) et calcul de solde à une date.
+ * Service métier V0.3–V0.4 : comptes, journal des mouvements, opérations
+ * (recettes, dépenses), dettes/créances (obligations et règlements).
  */
 export class FinancesService {
   private readonly store: FinancesScopedStore;
   private readonly auditStore: AuditScopedStore;
   private readonly orgService: OrganisationService;
+  private readonly personnesStore?: PersonnesScopedStore;
   private readonly clock: Clock;
   private readonly idGen: IdGenerator;
 
@@ -154,11 +222,16 @@ export class FinancesService {
     store: FinancesScopedStore,
     auditStore: AuditScopedStore,
     orgService: OrganisationService,
-    options?: { clock?: Clock; idGenerator?: IdGenerator },
+    options?: {
+      clock?: Clock;
+      idGenerator?: IdGenerator;
+      personnesStore?: PersonnesScopedStore;
+    },
   ) {
     this.store = store;
     this.auditStore = auditStore;
     this.orgService = orgService;
+    this.personnesStore = options?.personnesStore;
     this.clock = options?.clock ?? systemClock;
     this.idGen = options?.idGenerator ?? uuidGenerator;
   }
@@ -738,5 +811,489 @@ export class FinancesService {
       throw new NotFoundError("Compte introuvable.");
     }
     return this.calculerSoldeInterne(ctx, compte, jusquAu);
+  }
+
+  // --- V0.4 : Catégories, recettes, dépenses, obligations ---
+
+  private verifierPersonneOptionnelle(
+    ctx: Contexte,
+    personneId?: string | null,
+  ): string | null {
+    if (personneId === undefined || personneId === null) {
+      return null;
+    }
+    const clean = exigerTexteNonVide(personneId, "personneId");
+    if (this.personnesStore && !this.personnesStore.lirePersonne(ctx, clean)) {
+      throw new NotFoundError("Personne introuvable.");
+    }
+    return clean;
+  }
+
+  private exigerCategorieActive(
+    ctx: Contexte,
+    categorieId: string,
+    typeAttendu: TypeOperation,
+  ): CategorieOperation {
+    const cat = this.store.lireCategorie(ctx, categorieId);
+    if (!cat) {
+      throw new NotFoundError("Catégorie introuvable.");
+    }
+    if (!cat.actif) {
+      throw new ValidationError("Opération refusée : cette catégorie est désactivée.");
+    }
+    if (cat.type !== typeAttendu) {
+      throw new ValidationError(
+        `Catégorie incompatible : attendu "${typeAttendu}", reçu "${cat.type}".`,
+      );
+    }
+    return cat;
+  }
+
+  creerCategorie(ctx: Contexte, input: CreerCategorieInput): CategorieOperation {
+    this.orgService.verifierPermission(ctx, "finances.ecrire");
+    const nom = exigerTexteNonVide(input.nom, "nom");
+    if (!TYPES_OPERATION.includes(input.type)) {
+      throw new ValidationError(`Type de catégorie invalide : "${input.type}".`);
+    }
+    if (this.store.trouverCategorieParNom(ctx, input.type, nom)) {
+      throw new ConflictError(
+        `Une catégorie « ${nom} » de type ${input.type} existe déjà.`,
+      );
+    }
+
+    const categorie: CategorieOperation = Object.freeze({
+      id: this.idGen.nextId(),
+      organisationId: ctx.organisationId,
+      nom,
+      type: input.type,
+      actif: true,
+      creeLe: this.clock.now().toISOString(),
+      desactiveLe: null,
+    });
+    this.store.enregistrerCategorie(ctx, categorie);
+    this.auditer(ctx, "finances.categorie.creee", "categorie", categorie.id, {
+      nom,
+      type: categorie.type,
+    });
+    return categorie;
+  }
+
+  listerCategories(ctx: Contexte, type?: TypeOperation): readonly CategorieOperation[] {
+    this.orgService.verifierPermission(ctx, "finances.lire");
+    return this.store.listerCategories(ctx, type);
+  }
+
+  desactiverCategorie(ctx: Contexte, categorieId: string): CategorieOperation {
+    this.orgService.verifierPermission(ctx, "finances.ecrire");
+    const cat = this.store.lireCategorie(ctx, categorieId);
+    if (!cat) {
+      throw new NotFoundError("Catégorie introuvable.");
+    }
+    if (!cat.actif) {
+      throw new ConflictError("Cette catégorie est déjà désactivée.");
+    }
+
+    const maj: CategorieOperation = Object.freeze({
+      ...cat,
+      actif: false,
+      desactiveLe: this.clock.now().toISOString(),
+    });
+    this.store.enregistrerCategorie(ctx, maj);
+    this.auditer(ctx, "finances.categorie.desactivee", "categorie", maj.id, {
+      nom: maj.nom,
+    });
+    return maj;
+  }
+
+  private enregistrerOperationDirecte(
+    ctx: Contexte,
+    type: TypeOperation,
+    input: OperationDirecteInput,
+  ): ResultatOperationDirecte {
+    this.orgService.verifierPermission(ctx, "finances.valider");
+    const compte = this.exigerCompteActif(ctx, input.compteId);
+    const categorie = this.exigerCategorieActive(ctx, input.categorieId, type);
+    exigerMoneyPositifPourCompte(input.montant, compte.devise);
+    const dateMetier = normaliserDateMetier(input.dateMetier);
+    const libelle = exigerTexteNonVide(input.libelle, "libellé");
+    const personneId = this.verifierPersonneOptionnelle(ctx, input.personneId);
+
+    const nowIso = this.clock.now().toISOString();
+    const mouvement: Mouvement = Object.freeze({
+      id: this.idGen.nextId(),
+      organisationId: ctx.organisationId,
+      compteId: compte.id,
+      sens: type === "recette" ? "entree" : "sortie",
+      montant: input.montant,
+      devise: compte.devise,
+      dateMetier,
+      creeLe: nowIso,
+      valideLe: nowIso,
+      statut: "valide",
+      source: "operation",
+      libelle,
+      motif: null,
+      annuleId: null,
+      lotId: null,
+      tauxChange: null,
+    });
+    this.store.enregistrerMouvement(ctx, mouvement);
+
+    const operation: OperationFinanciere = Object.freeze({
+      id: this.idGen.nextId(),
+      organisationId: ctx.organisationId,
+      type,
+      categorieId: categorie.id,
+      compteId: compte.id,
+      mouvementId: mouvement.id,
+      montant: input.montant,
+      devise: compte.devise,
+      dateMetier,
+      libelle,
+      personneId,
+      obligationId: null,
+      reglementId: null,
+      creeLe: nowIso,
+    });
+    this.store.enregistrerOperation(ctx, operation);
+
+    const solde = this.calculerSoldeInterne(ctx, compte);
+    this.auditer(
+      ctx,
+      type === "recette" ? "finances.recette.enregistree" : "finances.depense.enregistree",
+      "operation",
+      operation.id,
+      {
+        compteId: compte.id,
+        categorieId: categorie.id,
+        montant: input.montant.toString(),
+        soldeNegatifSignale: solde.soldeNegatifSignale,
+      },
+    );
+
+    return Object.freeze({
+      operation,
+      mouvement,
+      solde,
+      soldeNegatifSignale: solde.soldeNegatifSignale,
+    });
+  }
+
+  enregistrerRecette(
+    ctx: Contexte,
+    input: OperationDirecteInput,
+  ): ResultatOperationDirecte {
+    return this.enregistrerOperationDirecte(ctx, "recette", input);
+  }
+
+  enregistrerDepense(
+    ctx: Contexte,
+    input: OperationDirecteInput,
+  ): ResultatOperationDirecte {
+    return this.enregistrerOperationDirecte(ctx, "depense", input);
+  }
+
+  listerOperations(
+    ctx: Contexte,
+    type?: TypeOperation,
+  ): readonly OperationFinanciere[] {
+    this.orgService.verifierPermission(ctx, "finances.lire");
+    return this.store.listerOperations(ctx, type);
+  }
+
+  calculerTotauxOperations(
+    ctx: Contexte,
+    jusquAu?: string,
+  ): readonly TotauxOperationsDevise[] {
+    this.orgService.verifierPermission(ctx, "finances.lire");
+    const dateRef = jusquAu !== undefined ? normaliserDateMetier(jusquAu) : null;
+    const parDevise = new Map<string, { recettes: Money; depenses: Money }>();
+
+    for (const op of this.store.listerOperations(ctx)) {
+      if (dateRef !== null && op.dateMetier > dateRef) {
+        continue;
+      }
+      // Si le mouvement sous-jacent a été contre-écrit, l'opération est neutralisée.
+      if (this.store.trouverContreEcriture(ctx, op.mouvementId)) {
+        continue;
+      }
+      let acc = parDevise.get(op.devise);
+      if (!acc) {
+        acc = {
+          recettes: Money.zero(op.devise),
+          depenses: Money.zero(op.devise),
+        };
+        parDevise.set(op.devise, acc);
+      }
+      if (op.type === "recette") {
+        acc.recettes = acc.recettes.plus(op.montant);
+      } else {
+        acc.depenses = acc.depenses.plus(op.montant);
+      }
+    }
+
+    const result: TotauxOperationsDevise[] = [];
+    for (const [devise, acc] of parDevise.entries()) {
+      result.push(
+        Object.freeze({
+          devise,
+          totalRecettes: acc.recettes,
+          totalDepenses: acc.depenses,
+          resultatNet: acc.recettes.moins(acc.depenses),
+        }),
+      );
+    }
+    return Object.freeze(result);
+  }
+
+  creerObligation(
+    ctx: Contexte,
+    input: CreerObligationInput,
+  ): ResultatCreationObligation {
+    this.orgService.verifierPermission(ctx, "finances.valider");
+    if (!NATURES_OBLIGATION.includes(input.nature)) {
+      throw new ValidationError(`Nature d'obligation invalide : "${input.nature}".`);
+    }
+    if (!(input.principal instanceof Money) || !input.principal.estPositif()) {
+      throw new ValidationError(
+        "Le principal d'une obligation doit être un Money strictement positif.",
+      );
+    }
+
+    const dateMetier = normaliserDateMetier(input.dateMetier);
+    const echeance =
+      input.echeance !== undefined && input.echeance !== null
+        ? normaliserDateMetier(input.echeance)
+        : null;
+    const libelle = exigerTexteNonVide(input.libelle, "libellé");
+    const personneId = this.verifierPersonneOptionnelle(ctx, input.personneId);
+
+    const sens: SensObligation =
+      input.nature === "recette" || input.nature === "pret" ? "creance" : "dette";
+
+    let categorieId: string | null = null;
+    if (input.nature === "recette" || input.nature === "depense") {
+      if (!input.categorieId) {
+        throw new ValidationError(
+          `Une catégorie de type "${input.nature}" est requise pour cette obligation.`,
+        );
+      }
+      categorieId = this.exigerCategorieActive(ctx, input.categorieId, input.nature).id;
+    }
+
+    const nowIso = this.clock.now().toISOString();
+    let mouvementInitial: Mouvement | null = null;
+    let soldeNegatifSignale = false;
+
+    if (input.nature === "emprunt" || input.nature === "pret") {
+      if (!input.compteId) {
+        throw new ValidationError(
+          `Un compte est requis pour enregistrer un ${input.nature}.`,
+        );
+      }
+      const compte = this.exigerCompteActif(ctx, input.compteId);
+      exigerMoneyPositifPourCompte(input.principal, compte.devise);
+      mouvementInitial = Object.freeze({
+        id: this.idGen.nextId(),
+        organisationId: ctx.organisationId,
+        compteId: compte.id,
+        sens: input.nature === "emprunt" ? "entree" : "sortie",
+        montant: input.principal,
+        devise: compte.devise,
+        dateMetier,
+        creeLe: nowIso,
+        valideLe: nowIso,
+        statut: "valide",
+        source: "obligation",
+        libelle,
+        motif: null,
+        annuleId: null,
+        lotId: null,
+        tauxChange: null,
+      });
+      this.store.enregistrerMouvement(ctx, mouvementInitial);
+      soldeNegatifSignale = this.calculerSoldeInterne(ctx, compte).soldeNegatifSignale;
+    }
+
+    const obligation: Obligation = Object.freeze({
+      id: this.idGen.nextId(),
+      organisationId: ctx.organisationId,
+      sens,
+      nature: input.nature,
+      principal: input.principal,
+      devise: input.principal.devise,
+      dateMetier,
+      echeance,
+      libelle,
+      categorieId,
+      personneId,
+      mouvementInitialId: mouvementInitial ? mouvementInitial.id : null,
+      creeLe: nowIso,
+    });
+    this.store.enregistrerObligation(ctx, obligation);
+
+    this.auditer(ctx, "finances.obligation.creee", "obligation", obligation.id, {
+      sens,
+      nature: input.nature,
+      principal: input.principal.toString(),
+      soldeNegatifSignale,
+    });
+
+    return Object.freeze({
+      obligation,
+      mouvementInitial,
+      soldeNegatifSignale,
+    });
+  }
+
+  private construireEtatObligation(
+    ctx: Contexte,
+    obligation: Obligation,
+  ): EtatObligation {
+    const tousReglements = this.store.listerReglementsObligation(ctx, obligation.id);
+    let totalRegle = Money.zero(obligation.devise);
+
+    for (const reg of tousReglements) {
+      // Un règlement dont le mouvement a été contre-écrit est neutralisé.
+      if (this.store.trouverContreEcriture(ctx, reg.mouvementId)) {
+        continue;
+      }
+      totalRegle = totalRegle.plus(reg.montant);
+    }
+
+    const resteDu = obligation.principal.moins(totalRegle);
+    return Object.freeze({
+      obligation,
+      principal: obligation.principal,
+      totalRegle,
+      resteDu,
+      soldee: resteDu.estZero(),
+      reglements: tousReglements,
+    });
+  }
+
+  consulterObligation(ctx: Contexte, obligationId: string): EtatObligation {
+    this.orgService.verifierPermission(ctx, "finances.lire");
+    const obligation = this.store.lireObligation(ctx, obligationId);
+    if (!obligation) {
+      throw new NotFoundError("Obligation introuvable.");
+    }
+    return this.construireEtatObligation(ctx, obligation);
+  }
+
+  listerObligations(ctx: Contexte): readonly EtatObligation[] {
+    this.orgService.verifierPermission(ctx, "finances.lire");
+    return Object.freeze(
+      this.store
+        .listerObligations(ctx)
+        .map((ob) => this.construireEtatObligation(ctx, ob)),
+    );
+  }
+
+  reglerObligation(
+    ctx: Contexte,
+    input: ReglerObligationInput,
+  ): ResultatReglementObligation {
+    this.orgService.verifierPermission(ctx, "finances.valider");
+    const obligation = this.store.lireObligation(ctx, input.obligationId);
+    if (!obligation) {
+      throw new NotFoundError("Obligation introuvable.");
+    }
+    const compte = this.exigerCompteActif(ctx, input.compteId);
+    exigerMoneyPositifPourCompte(input.montant, compte.devise);
+    if (input.montant.devise !== obligation.devise) {
+      throw new ValidationError(
+        `Devise de règlement incompatible : obligation en ${obligation.devise}, reçu ${input.montant.devise}.`,
+      );
+    }
+
+    const etatAvant = this.construireEtatObligation(ctx, obligation);
+    if (input.montant.comparer(etatAvant.resteDu) > 0) {
+      throw new ValidationError(
+        `Trop-perçu refusé : règlement ${input.montant.toString()} supérieur au reste dû ${etatAvant.resteDu.toString()}.`,
+      );
+    }
+
+    const dateMetier = normaliserDateMetier(input.dateMetier);
+    const libelle = input.libelle
+      ? exigerTexteNonVide(input.libelle, "libellé")
+      : `Règlement : ${obligation.libelle}`;
+    const nowIso = this.clock.now().toISOString();
+
+    const mouvement: Mouvement = Object.freeze({
+      id: this.idGen.nextId(),
+      organisationId: ctx.organisationId,
+      compteId: compte.id,
+      sens: obligation.sens === "creance" ? "entree" : "sortie",
+      montant: input.montant,
+      devise: compte.devise,
+      dateMetier,
+      creeLe: nowIso,
+      valideLe: nowIso,
+      statut: "valide",
+      source: "obligation",
+      libelle,
+      motif: null,
+      annuleId: null,
+      lotId: null,
+      tauxChange: null,
+    });
+    this.store.enregistrerMouvement(ctx, mouvement);
+
+    const reglementId = this.idGen.nextId();
+    let operation: OperationFinanciere | null = null;
+    if (obligation.nature === "recette" || obligation.nature === "depense") {
+      operation = Object.freeze({
+        id: this.idGen.nextId(),
+        organisationId: ctx.organisationId,
+        type: obligation.nature,
+        categorieId: obligation.categorieId!,
+        compteId: compte.id,
+        mouvementId: mouvement.id,
+        montant: input.montant,
+        devise: compte.devise,
+        dateMetier,
+        libelle,
+        personneId: obligation.personneId,
+        obligationId: obligation.id,
+        reglementId,
+        creeLe: nowIso,
+      });
+      this.store.enregistrerOperation(ctx, operation);
+    }
+
+    const reglement: ReglementObligation = Object.freeze({
+      id: reglementId,
+      organisationId: ctx.organisationId,
+      obligationId: obligation.id,
+      compteId: compte.id,
+      mouvementId: mouvement.id,
+      montant: input.montant,
+      devise: compte.devise,
+      dateMetier,
+      operationGenereeId: operation ? operation.id : null,
+      creeLe: nowIso,
+    });
+    this.store.enregistrerReglementObligation(ctx, reglement);
+
+    const etat = this.construireEtatObligation(ctx, obligation);
+    const solde = this.calculerSoldeInterne(ctx, compte);
+
+    this.auditer(ctx, "finances.obligation.reglee", "reglement", reglement.id, {
+      obligationId: obligation.id,
+      compteId: compte.id,
+      montant: input.montant.toString(),
+      resteDu: etat.resteDu.toString(),
+      soldeNegatifSignale: solde.soldeNegatifSignale,
+    });
+
+    return Object.freeze({
+      reglement,
+      mouvement,
+      operation,
+      etat,
+      solde,
+      soldeNegatifSignale: solde.soldeNegatifSignale,
+    });
   }
 }

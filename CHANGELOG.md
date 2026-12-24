@@ -1,5 +1,12 @@
 # Journal des changements
 
+## V0.4 — Recettes, dépenses, dettes, créances (2026-12-24)
+- Modèles et stockage `finances` étendus (`CategorieOperation`, `OperationFinanciere`, `Obligation`, `ReglementObligation`, `EtatObligation`, `TotauxOperationsDevise`) et contrat `FinancesScopedStore` vérifié.
+- `FinancesService` : catégories configurables, recettes encaissées, dépenses payées, obligations (`recette`, `depense`, `emprunt`, `pret`), règlements partiels et totaux avec refus du trop-perçu, neutralisation après contre-écriture et totaux par devise.
+- Démo CLI chiffrée `npm run demo` (`src/noyau/cli/demo.ts`).
+- Suite de tests `tests/v04_recettes_dettes.test.ts` couvrant toutes les lignes du tableau de la section 4.
+- Décision documentée dans `docs/decisions/0004-v04-recettes-dettes-creances.md`.
+
 ## V0.3 — Montants, comptes, journal (2026-12-24)
 - Primitive `Money` (`src/noyau/core/money.ts`) immuable en `bigint` (unités mineures) avec gestion des décimales ISO 4217, refus des `float`/`NaN`/`Infinity`/`boolean` et répartition exacte sans perte de centime.
 - Domaine `finances` (`Compte`, `Mouvement`, `SoldeCompte`, `FinancesService`) : comptes par devise, ouverture unique, brouillons modifiables puis validation immuable, contre-écriture liée datée du jour, virement et change atomiques, calcul de solde à une date et signalement de caisse négative.

@@ -15,9 +15,14 @@ import type {
   VocabulaireOrganisation,
 } from "../domains/personnes/models.js";
 import type {
+  CategorieOperation,
   Compte,
   FiltreMouvements,
   Mouvement,
+  Obligation,
+  OperationFinanciere,
+  ReglementObligation,
+  TypeOperation,
 } from "../domains/finances/models.js";
 import type {
   AuditScopedStore,
@@ -84,6 +89,22 @@ function cloneMouvement(mouvement: Mouvement): Mouvement {
   return Object.freeze({ ...mouvement });
 }
 
+function cloneCategorie(categorie: CategorieOperation): CategorieOperation {
+  return Object.freeze({ ...categorie });
+}
+
+function cloneOperation(operation: OperationFinanciere): OperationFinanciere {
+  return Object.freeze({ ...operation });
+}
+
+function cloneObligation(obligation: Obligation): Obligation {
+  return Object.freeze({ ...obligation });
+}
+
+function cloneReglement(reglement: ReglementObligation): ReglementObligation {
+  return Object.freeze({ ...reglement });
+}
+
 /** Implémentation en mémoire (V0.1–V0.4) respectant le cloisonnement strict par organisation. */
 export class MemoryStore
   implements OrganisationStore, PersonnesScopedStore, FinancesScopedStore, AuditScopedStore
@@ -99,6 +120,10 @@ export class MemoryStore
   private readonly personnes = new Map<string, Personne>();
   private readonly comptes = new Map<string, Compte>();
   private readonly mouvements = new Map<string, Mouvement>();
+  private readonly categories = new Map<string, CategorieOperation>();
+  private readonly operations = new Map<string, OperationFinanciere>();
+  private readonly obligations = new Map<string, Obligation>();
+  private readonly reglements = new Map<string, ReglementObligation>();
   private readonly auditEntries: AuditEntry[] = [];
 
   enregistrerOrganisationBootstrap(
@@ -662,6 +687,177 @@ export class MemoryStore
     for (const mouvement of mouvements) {
       this.mouvements.set(mouvement.id, cloneMouvement(mouvement));
     }
+  }
+
+  lireCategorie(ctx: Contexte, categorieId: string): CategorieOperation | null {
+    assertContexte(ctx);
+    const cat = this.categories.get(categorieId);
+    if (!cat || cat.organisationId !== ctx.organisationId) {
+      return null;
+    }
+    return cloneCategorie(cat);
+  }
+
+  trouverCategorieParNom(
+    ctx: Contexte,
+    type: TypeOperation,
+    nom: string,
+  ): CategorieOperation | null {
+    assertContexte(ctx);
+    const normalise = nom.trim().toLowerCase();
+    for (const cat of this.categories.values()) {
+      if (
+        cat.organisationId === ctx.organisationId &&
+        cat.type === type &&
+        cat.nom.toLowerCase() === normalise
+      ) {
+        return cloneCategorie(cat);
+      }
+    }
+    return null;
+  }
+
+  listerCategories(ctx: Contexte, type?: TypeOperation): readonly CategorieOperation[] {
+    assertContexte(ctx);
+    const result: CategorieOperation[] = [];
+    for (const cat of this.categories.values()) {
+      if (cat.organisationId !== ctx.organisationId) {
+        continue;
+      }
+      if (type !== undefined && cat.type !== type) {
+        continue;
+      }
+      result.push(cloneCategorie(cat));
+    }
+    return Object.freeze(result);
+  }
+
+  enregistrerCategorie(ctx: Contexte, categorie: CategorieOperation): void {
+    assertContexte(ctx);
+    if (categorie.organisationId !== ctx.organisationId) {
+      throw new ValidationError(
+        "Impossible d'enregistrer une catégorie pour une autre organisation.",
+      );
+    }
+    const existante = this.categories.get(categorie.id);
+    if (existante && existante.organisationId !== ctx.organisationId) {
+      throw new ValidationError(
+        "Impossible d'écraser une catégorie d'une autre organisation.",
+      );
+    }
+    this.categories.set(categorie.id, cloneCategorie(categorie));
+  }
+
+  lireOperation(ctx: Contexte, operationId: string): OperationFinanciere | null {
+    assertContexte(ctx);
+    const op = this.operations.get(operationId);
+    if (!op || op.organisationId !== ctx.organisationId) {
+      return null;
+    }
+    return cloneOperation(op);
+  }
+
+  listerOperations(ctx: Contexte, type?: TypeOperation): readonly OperationFinanciere[] {
+    assertContexte(ctx);
+    const result: OperationFinanciere[] = [];
+    for (const op of this.operations.values()) {
+      if (op.organisationId !== ctx.organisationId) {
+        continue;
+      }
+      if (type !== undefined && op.type !== type) {
+        continue;
+      }
+      result.push(cloneOperation(op));
+    }
+    return Object.freeze(result);
+  }
+
+  enregistrerOperation(ctx: Contexte, operation: OperationFinanciere): void {
+    assertContexte(ctx);
+    if (operation.organisationId !== ctx.organisationId) {
+      throw new ValidationError(
+        "Impossible d'enregistrer une opération pour une autre organisation.",
+      );
+    }
+    const existante = this.operations.get(operation.id);
+    if (existante && existante.organisationId !== ctx.organisationId) {
+      throw new ValidationError(
+        "Impossible d'écraser une opération d'une autre organisation.",
+      );
+    }
+    this.operations.set(operation.id, cloneOperation(operation));
+  }
+
+  lireObligation(ctx: Contexte, obligationId: string): Obligation | null {
+    assertContexte(ctx);
+    const ob = this.obligations.get(obligationId);
+    if (!ob || ob.organisationId !== ctx.organisationId) {
+      return null;
+    }
+    return cloneObligation(ob);
+  }
+
+  listerObligations(ctx: Contexte): readonly Obligation[] {
+    assertContexte(ctx);
+    const result: Obligation[] = [];
+    for (const ob of this.obligations.values()) {
+      if (ob.organisationId === ctx.organisationId) {
+        result.push(cloneObligation(ob));
+      }
+    }
+    return Object.freeze(result);
+  }
+
+  enregistrerObligation(ctx: Contexte, obligation: Obligation): void {
+    assertContexte(ctx);
+    if (obligation.organisationId !== ctx.organisationId) {
+      throw new ValidationError(
+        "Impossible d'enregistrer une obligation pour une autre organisation.",
+      );
+    }
+    const existante = this.obligations.get(obligation.id);
+    if (existante && existante.organisationId !== ctx.organisationId) {
+      throw new ValidationError(
+        "Impossible d'écraser une obligation d'une autre organisation.",
+      );
+    }
+    this.obligations.set(obligation.id, cloneObligation(obligation));
+  }
+
+  listerReglementsObligation(
+    ctx: Contexte,
+    obligationId: string,
+  ): readonly ReglementObligation[] {
+    assertContexte(ctx);
+    const result: ReglementObligation[] = [];
+    for (const reg of this.reglements.values()) {
+      if (
+        reg.organisationId === ctx.organisationId &&
+        reg.obligationId === obligationId
+      ) {
+        result.push(cloneReglement(reg));
+      }
+    }
+    return Object.freeze(result);
+  }
+
+  enregistrerReglementObligation(
+    ctx: Contexte,
+    reglement: ReglementObligation,
+  ): void {
+    assertContexte(ctx);
+    if (reglement.organisationId !== ctx.organisationId) {
+      throw new ValidationError(
+        "Impossible d'enregistrer un règlement pour une autre organisation.",
+      );
+    }
+    const existant = this.reglements.get(reglement.id);
+    if (existant && existant.organisationId !== ctx.organisationId) {
+      throw new ValidationError(
+        "Impossible d'écraser un règlement d'une autre organisation.",
+      );
+    }
+    this.reglements.set(reglement.id, cloneReglement(reglement));
   }
 
   // --- AuditScopedStore (Contexte obligatoire en 1er argument) ---

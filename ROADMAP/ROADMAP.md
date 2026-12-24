@@ -132,9 +132,9 @@ Les tests utilisent toujours **deux organisations fictives de secteurs différen
 
 **V0.4 — Recettes, dépenses, dettes, créances**
 
-- [ ] catégories, recettes, dépenses
-- [ ] obligations avec nature, règlements partiels et totaux
-- [ ] `python -m noyau demo` : scénario chiffré lisible
+- [x] catégories, recettes, dépenses
+- [x] obligations avec nature, règlements partiels et totaux
+- [x] `npm run demo` (ex-`python -m noyau demo`) : scénario chiffré lisible
 
 *Fin :* chaque ligne du tableau de la section 4 a son test, et je vérifie la démo à la main.
 

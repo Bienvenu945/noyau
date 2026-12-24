@@ -14,9 +14,14 @@ import type {
   VocabulaireOrganisation,
 } from "../domains/personnes/models.js";
 import type {
+  CategorieOperation,
   Compte,
   FiltreMouvements,
   Mouvement,
+  Obligation,
+  OperationFinanciere,
+  ReglementObligation,
+  TypeOperation,
 } from "../domains/finances/models.js";
 
 /**
@@ -94,6 +99,32 @@ export interface FinancesScopedStore {
   trouverContreEcriture(ctx: Contexte, mouvementOriginalId: string): Mouvement | null;
   enregistrerMouvement(ctx: Contexte, mouvement: Mouvement): void;
   enregistrerMouvementsAtomique(ctx: Contexte, mouvements: readonly Mouvement[]): void;
+
+  lireCategorie(ctx: Contexte, categorieId: string): CategorieOperation | null;
+  trouverCategorieParNom(
+    ctx: Contexte,
+    type: TypeOperation,
+    nom: string,
+  ): CategorieOperation | null;
+  listerCategories(ctx: Contexte, type?: TypeOperation): readonly CategorieOperation[];
+  enregistrerCategorie(ctx: Contexte, categorie: CategorieOperation): void;
+
+  lireOperation(ctx: Contexte, operationId: string): OperationFinanciere | null;
+  listerOperations(ctx: Contexte, type?: TypeOperation): readonly OperationFinanciere[];
+  enregistrerOperation(ctx: Contexte, operation: OperationFinanciere): void;
+
+  lireObligation(ctx: Contexte, obligationId: string): Obligation | null;
+  listerObligations(ctx: Contexte): readonly Obligation[];
+  enregistrerObligation(ctx: Contexte, obligation: Obligation): void;
+
+  listerReglementsObligation(
+    ctx: Contexte,
+    obligationId: string,
+  ): readonly ReglementObligation[];
+  enregistrerReglementObligation(
+    ctx: Contexte,
+    reglement: ReglementObligation,
+  ): void;
 }
 
 /**
@@ -184,4 +215,16 @@ export const FINANCES_SCOPED_METHODS = [
   "trouverContreEcriture",
   "enregistrerMouvement",
   "enregistrerMouvementsAtomique",
+  "lireCategorie",
+  "trouverCategorieParNom",
+  "listerCategories",
+  "enregistrerCategorie",
+  "lireOperation",
+  "listerOperations",
+  "enregistrerOperation",
+  "lireObligation",
+  "listerObligations",
+  "enregistrerObligation",
+  "listerReglementsObligation",
+  "enregistrerReglementObligation",
 ] as const satisfies readonly (keyof FinancesScopedStore)[];
