@@ -13,6 +13,11 @@ import type {
   Unite,
   VocabulaireOrganisation,
 } from "../domains/personnes/models.js";
+import type {
+  Compte,
+  FiltreMouvements,
+  Mouvement,
+} from "../domains/finances/models.js";
 
 /**
  * Contrat de stockage métier cloisonné pour les organisations, rôles et adhésions.
@@ -72,6 +77,23 @@ export interface PersonnesScopedStore {
   trouverPersonneParReference(ctx: Contexte, reference: string): Personne | null;
   listerPersonnes(ctx: Contexte): readonly Personne[];
   enregistrerPersonne(ctx: Contexte, personne: Personne): void;
+}
+
+/**
+ * Contrat de stockage métier cloisonné pour les comptes et mouvements du journal.
+ * Règle absolue : chaque méthode reçoit `ctx: Contexte` en premier argument.
+ */
+export interface FinancesScopedStore {
+  lireCompte(ctx: Contexte, compteId: string): Compte | null;
+  trouverCompteParNom(ctx: Contexte, nom: string): Compte | null;
+  listerComptes(ctx: Contexte): readonly Compte[];
+  enregistrerCompte(ctx: Contexte, compte: Compte): void;
+
+  lireMouvement(ctx: Contexte, mouvementId: string): Mouvement | null;
+  listerMouvements(ctx: Contexte, filtre?: FiltreMouvements): readonly Mouvement[];
+  trouverContreEcriture(ctx: Contexte, mouvementOriginalId: string): Mouvement | null;
+  enregistrerMouvement(ctx: Contexte, mouvement: Mouvement): void;
+  enregistrerMouvementsAtomique(ctx: Contexte, mouvements: readonly Mouvement[]): void;
 }
 
 /**
@@ -151,3 +173,15 @@ export const AUDIT_SCOPED_METHODS = [
   "ajouterEntree",
   "listerEntrees",
 ] as const satisfies readonly (keyof AuditScopedStore)[];
+
+export const FINANCES_SCOPED_METHODS = [
+  "lireCompte",
+  "trouverCompteParNom",
+  "listerComptes",
+  "enregistrerCompte",
+  "lireMouvement",
+  "listerMouvements",
+  "trouverContreEcriture",
+  "enregistrerMouvement",
+  "enregistrerMouvementsAtomique",
+] as const satisfies readonly (keyof FinancesScopedStore)[];

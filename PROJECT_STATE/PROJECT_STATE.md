@@ -1,6 +1,6 @@
 # État du projet
 
-**Vague en cours :** V0.2 — Personnes et structure (terminée ; prête pour V0.3 — Montants, comptes, journal)
+**Vague en cours :** V0.3 — Montants, comptes, journal (terminée ; prête pour V0.4 — Recettes, dépenses, dettes, créances)
 
 ## Terminé
 - **V0.0 — Terrain :**
@@ -15,6 +15,12 @@
   - `src/noyau/storage/` : contrat `PersonnesScopedStore` (`PERSONNES_SCOPED_METHODS`) et implémentation `MemoryStore` avec protection anti-écrasement inter-organisations.
   - Tests : `tests/v02_personnes_structure.test.ts` (deux organisations de secteurs différents configurées sans changer le code, isolation, contrat de stockage, archivage, cycles).
   - Décision : `docs/decisions/0002-v02-personnes-et-structure.md`.
+- **V0.3 — Montants, comptes, journal :**
+  - `src/noyau/core/money.ts` : `Money` immuable en `bigint` (unités mineures), décimales ISO 4217, refus `float`/`NaN`/`Infinity`/`boolean`, arithmétique et répartition exacte.
+  - `src/noyau/domains/finances/` : `Compte`, `Mouvement`, `SoldeCompte`, `FinancesService` (ouverture unique, brouillon/validation, contre-écriture liée, virement, change avec taux, solde à une date, signalement de caisse négative, audit).
+  - `src/noyau/storage/` : contrat `FinancesScopedStore` (`FINANCES_SCOPED_METHODS`) et implémentation cloisonnée `MemoryStore`.
+  - Tests : `tests/v03_money.test.ts` et `tests/v03_finances_journal.test.ts`.
+  - Décision : `docs/decisions/0003-v03-montants-comptes-journal.md`.
 
 ## Décisions
 - Le cœur d'abord, sans interface graphique métier jusqu'à V1.0.
@@ -29,11 +35,12 @@
 - Serveur (port 3000) : `npm run dev` (`tsx server.ts` en studio, ou `npm run build && npm start`).
 
 ## Derniers résultats de tests
-- `npm test` : `23 passed, 0 failed` (`tests/smoke.test.ts`, `tests/v01_organisation_acces_audit.test.ts`, `tests/v02_personnes_structure.test.ts`).
+- `npm run lint` : 0 erreur TypeScript.
+- `npm test` : `32 passed, 0 failed` (`tests/smoke.test.ts`, `tests/v01_organisation_acces_audit.test.ts`, `tests/v02_personnes_structure.test.ts`, `tests/v03_money.test.ts`, `tests/v03_finances_journal.test.ts`).
 
 ## Points d'attention / hors périmètre noté
 - `desactiverUtilisateur` refuse la désactivation globale d'un compte actif dans une autre organisation (le message ne révèle pas quelle autre organisation). Le flux d'invitation utilisateur et l'administration plateforme (désactivation globale vs suspension locale) sont à cadrer avant V0.6.
 - Aucun dépôt `.git` présent dans le conteneur : pas de `git diff` / tag local possible ici.
 
 ## Prochaine tâche
-V0.3 — Montants, comptes, journal (`Money`, comptes, ouverture, brouillon et validation, contre-écriture, virement, change, solde à une date).
+V0.4 — Recettes, dépenses, dettes, créances (catégories, recettes, dépenses, obligations avec nature, règlements partiels et totaux, démo CLI).

@@ -125,8 +125,8 @@ Les tests utilisent toujours **deux organisations fictives de secteurs différen
 
 **V0.3 — Montants, comptes, journal**
 
-- [ ] `Money`, comptes, ouverture, brouillon et validation
-- [ ] contre-écriture, virement, change, solde à une date
+- [x] `Money`, comptes, ouverture, brouillon et validation
+- [x] contre-écriture, virement, change, solde à une date
 
 *Fin :* chaque solde se justifie ligne par ligne.
 

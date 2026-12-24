@@ -1,5 +1,12 @@
 # Journal des changements
 
+## V0.3 — Montants, comptes, journal (2026-12-24)
+- Primitive `Money` (`src/noyau/core/money.ts`) immuable en `bigint` (unités mineures) avec gestion des décimales ISO 4217, refus des `float`/`NaN`/`Infinity`/`boolean` et répartition exacte sans perte de centime.
+- Domaine `finances` (`Compte`, `Mouvement`, `SoldeCompte`, `FinancesService`) : comptes par devise, ouverture unique, brouillons modifiables puis validation immuable, contre-écriture liée datée du jour, virement et change atomiques, calcul de solde à une date et signalement de caisse négative.
+- Contrat `FinancesScopedStore` (`FINANCES_SCOPED_METHODS`) exigeant `Contexte` en premier argument et implémentation cloisonnée dans `MemoryStore`.
+- Suites de tests `tests/v03_money.test.ts` et `tests/v03_finances_journal.test.ts`.
+- Décision documentée dans `docs/decisions/0003-v03-montants-comptes-journal.md`.
+
 ## V0.2 — Personnes et structure (2026-12-20)
 - Domaine `personnes` (`VocabulaireOrganisation`, `TypePersonne`, `StatutPersonne`, `Unite`, `Personne`, `PersonnesService`) : registre indépendant des comptes `Utilisateur`, rattachement multi-unités, hiérarchie d'unités sans cycle, archivage/réactivation et attributs configurables.
 - Contrat `PersonnesScopedStore` (toutes les méthodes reçoivent `Contexte` en premier argument) et implémentation cloisonnée dans `MemoryStore`.

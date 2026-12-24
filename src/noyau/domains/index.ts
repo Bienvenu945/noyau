@@ -9,3 +9,5 @@ export * from "./organisations/models.js";
 export * from "./organisations/service.js";
 export * from "./personnes/models.js";
 export * from "./personnes/service.js";
+export * from "./finances/models.js";
+export * from "./finances/service.js";

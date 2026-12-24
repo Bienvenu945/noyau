@@ -15,7 +15,13 @@ import type {
   VocabulaireOrganisation,
 } from "../domains/personnes/models.js";
 import type {
+  Compte,
+  FiltreMouvements,
+  Mouvement,
+} from "../domains/finances/models.js";
+import type {
   AuditScopedStore,
+  FinancesScopedStore,
   OrganisationStore,
   PersonnesScopedStore,
 } from "./contracts.js";
@@ -70,9 +76,17 @@ function clonePersonne(personne: Personne): Personne {
   });
 }
 
+function cloneCompte(compte: Compte): Compte {
+  return Object.freeze({ ...compte });
+}
+
+function cloneMouvement(mouvement: Mouvement): Mouvement {
+  return Object.freeze({ ...mouvement });
+}
+
 /** Implémentation en mémoire (V0.1–V0.4) respectant le cloisonnement strict par organisation. */
 export class MemoryStore
-  implements OrganisationStore, PersonnesScopedStore, AuditScopedStore
+  implements OrganisationStore, PersonnesScopedStore, FinancesScopedStore, AuditScopedStore
 {
   private readonly organisations = new Map<string, Organisation>();
   private readonly utilisateurs = new Map<string, Utilisateur>();
@@ -83,6 +97,8 @@ export class MemoryStore
   private readonly statutsPersonne = new Map<string, StatutPersonne>();
   private readonly unites = new Map<string, Unite>();
   private readonly personnes = new Map<string, Personne>();
+  private readonly comptes = new Map<string, Compte>();
+  private readonly mouvements = new Map<string, Mouvement>();
   private readonly auditEntries: AuditEntry[] = [];
 
   enregistrerOrganisationBootstrap(
@@ -515,6 +531,137 @@ export class MemoryStore
       );
     }
     this.personnes.set(personne.id, clonePersonne(personne));
+  }
+
+  // --- FinancesScopedStore (Contexte obligatoire en 1er argument) ---
+
+  lireCompte(ctx: Contexte, compteId: string): Compte | null {
+    assertContexte(ctx);
+    const compte = this.comptes.get(compteId);
+    if (!compte || compte.organisationId !== ctx.organisationId) {
+      return null;
+    }
+    return cloneCompte(compte);
+  }
+
+  trouverCompteParNom(ctx: Contexte, nom: string): Compte | null {
+    assertContexte(ctx);
+    const normalise = nom.trim().toLowerCase();
+    for (const compte of this.comptes.values()) {
+      if (
+        compte.organisationId === ctx.organisationId &&
+        compte.nom.toLowerCase() === normalise
+      ) {
+        return cloneCompte(compte);
+      }
+    }
+    return null;
+  }
+
+  listerComptes(ctx: Contexte): readonly Compte[] {
+    assertContexte(ctx);
+    const result: Compte[] = [];
+    for (const compte of this.comptes.values()) {
+      if (compte.organisationId === ctx.organisationId) {
+        result.push(cloneCompte(compte));
+      }
+    }
+    return Object.freeze(result);
+  }
+
+  enregistrerCompte(ctx: Contexte, compte: Compte): void {
+    assertContexte(ctx);
+    if (compte.organisationId !== ctx.organisationId) {
+      throw new ValidationError(
+        "Impossible d'enregistrer un compte pour une autre organisation.",
+      );
+    }
+    const existant = this.comptes.get(compte.id);
+    if (existant && existant.organisationId !== ctx.organisationId) {
+      throw new ValidationError(
+        "Impossible d'écraser un compte d'une autre organisation.",
+      );
+    }
+    this.comptes.set(compte.id, cloneCompte(compte));
+  }
+
+  lireMouvement(ctx: Contexte, mouvementId: string): Mouvement | null {
+    assertContexte(ctx);
+    const mouvement = this.mouvements.get(mouvementId);
+    if (!mouvement || mouvement.organisationId !== ctx.organisationId) {
+      return null;
+    }
+    return cloneMouvement(mouvement);
+  }
+
+  listerMouvements(ctx: Contexte, filtre?: FiltreMouvements): readonly Mouvement[] {
+    assertContexte(ctx);
+    const result: Mouvement[] = [];
+    for (const m of this.mouvements.values()) {
+      if (m.organisationId !== ctx.organisationId) {
+        continue;
+      }
+      if (filtre?.compteId !== undefined && m.compteId !== filtre.compteId) {
+        continue;
+      }
+      if (filtre?.statut !== undefined && m.statut !== filtre.statut) {
+        continue;
+      }
+      if (filtre?.jusquAu !== undefined && m.dateMetier > filtre.jusquAu) {
+        continue;
+      }
+      result.push(cloneMouvement(m));
+    }
+    return Object.freeze(result);
+  }
+
+  trouverContreEcriture(ctx: Contexte, mouvementOriginalId: string): Mouvement | null {
+    assertContexte(ctx);
+    for (const m of this.mouvements.values()) {
+      if (
+        m.organisationId === ctx.organisationId &&
+        m.annuleId === mouvementOriginalId
+      ) {
+        return cloneMouvement(m);
+      }
+    }
+    return null;
+  }
+
+  enregistrerMouvement(ctx: Contexte, mouvement: Mouvement): void {
+    assertContexte(ctx);
+    if (mouvement.organisationId !== ctx.organisationId) {
+      throw new ValidationError(
+        "Impossible d'enregistrer un mouvement pour une autre organisation.",
+      );
+    }
+    const existant = this.mouvements.get(mouvement.id);
+    if (existant && existant.organisationId !== ctx.organisationId) {
+      throw new ValidationError(
+        "Impossible d'écraser un mouvement d'une autre organisation.",
+      );
+    }
+    this.mouvements.set(mouvement.id, cloneMouvement(mouvement));
+  }
+
+  enregistrerMouvementsAtomique(ctx: Contexte, mouvements: readonly Mouvement[]): void {
+    assertContexte(ctx);
+    for (const mouvement of mouvements) {
+      if (mouvement.organisationId !== ctx.organisationId) {
+        throw new ValidationError(
+          "Impossible d'enregistrer un mouvement pour une autre organisation.",
+        );
+      }
+      const existant = this.mouvements.get(mouvement.id);
+      if (existant && existant.organisationId !== ctx.organisationId) {
+        throw new ValidationError(
+          "Impossible d'écraser un mouvement d'une autre organisation.",
+        );
+      }
+    }
+    for (const mouvement of mouvements) {
+      this.mouvements.set(mouvement.id, cloneMouvement(mouvement));
+    }
   }
 
   // --- AuditScopedStore (Contexte obligatoire en 1er argument) ---
